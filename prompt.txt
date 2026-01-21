@@ -1,0 +1,12 @@
+quero desenvolver um programa em react - moderno - com visual bonito, o programa será uma biblia e um cantor cristão para membros da igreja batista que frequento, a "1a Igreja Batista do Recife" - quero que na entrada do sistema o usuário possa escolher se quer a biblia ou o cantor cristão, e que possa realizar a troca de uma para o outro a qualquer momento, a facilidade desse programa tem que ser a busca, tanto dos hinos como de uma versiculo ou um livro da biblia ou até mesmo uma palavra. outra coisa importante é que tem que ser responsivo pois na maior parte das vezes o usuário estará na igreja ou seja, no celular ou tablet.
+
+tenho essas informações em um banco mysql:
+DB_HOST=92.113.38.158
+DB_PORT=3306
+DB_USER=novo_usuario
+DB_PASSWORD=sua_senha
+DB_NAME=biblia
+
+analise as informações do banco e vamos colocar no ar de forma gratuita, podendo usar o vercel para publicar o front e o render para o back se vc não tiver nenhuma sugestão.
+
+vou usar o Verdent pela primeira vez e se ficar bom, vou fazer a assinatura do plano
