@@ -18,11 +18,41 @@ export default function Biblia({ onBack, onSwitchToCantor }: BibliaProps) {
   const [searchResults, setSearchResults] = useState<Versiculo[]>([]);
   const [loading, setLoading] = useState(false);
   const [testamento, setTestamento] = useState<'VT' | 'NT' | 'TODOS'>('TODOS');
+  const [speakingId, setSpeakingId] = useState<number | null>(null);
   const { fontSize } = useFontSize();
 
   useEffect(() => {
     loadLivros();
+    // Parar qualquer fala ao sair da tela
+    return () => {
+      window.speechSynthesis.cancel();
+    };
   }, []);
+
+  const toggleSpeech = (id: number, text: string) => {
+    if (speakingId === id) {
+      // Se já está falando este, para.
+      window.speechSynthesis.cancel();
+      setSpeakingId(null);
+    } else {
+      // Se for outro, cancela o anterior e começa o novo
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'pt-BR';
+      utterance.rate = 1; // Velocidade normal
+      
+      utterance.onend = () => {
+        setSpeakingId(null);
+      };
+      
+      utterance.onerror = () => {
+        setSpeakingId(null);
+      };
+
+      window.speechSynthesis.speak(utterance);
+      setSpeakingId(id);
+    }
+  };
 
   const loadLivros = async () => {
     try {
@@ -69,15 +99,26 @@ export default function Biblia({ onBack, onSwitchToCantor }: BibliaProps) {
       <div className="max-w-7xl mx-auto">
         <div className="bg-white rounded-2xl shadow-xl p-6 mb-6">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
-            <div className="flex gap-2">
-              <button onClick={onBack} className="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition">
-                ← Início
-              </button>
-              <button onClick={onSwitchToCantor} className="px-4 py-2 bg-indigo-500 text-white rounded-lg hover:bg-indigo-600 transition">
-                🎵 Cantor
-              </button>
+            <div className="flex gap-2 items-center w-full md:w-auto justify-between md:justify-start">
+              <div className="flex gap-2">
+                <button onClick={onBack} className="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition">
+                  ← Início
+                </button>
+                <button onClick={onSwitchToCantor} className="px-4 py-2 bg-indigo-500 text-white rounded-lg hover:bg-indigo-600 transition">
+                  🎵 Cantor
+                </button>
+              </div>
+              <div className="md:hidden">
+                <FontControls />
+              </div>
             </div>
-            <h1 className="text-3xl font-bold text-gray-800">📖 Bíblia Sagrada</h1>
+            
+            <div className="flex items-center gap-4">
+              <h1 className="text-3xl font-bold text-gray-800">📖 Bíblia Sagrada</h1>
+              <div className="hidden md:block">
+                <FontControls />
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-col md:flex-row gap-4">
@@ -163,9 +204,18 @@ export default function Biblia({ onBack, onSwitchToCantor }: BibliaProps) {
             ) : (
               <div className="space-y-4">
                 {versiculos.map((v) => (
-                  <div key={v.id} className="p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
-                    <span className={`font-bold text-blue-600 mr-2 ${getFontSizeClass(fontSize, 'text-base')}`}>{v.versiculo}</span>
-                    <span className={`text-gray-800 ${getFontSizeClass(fontSize, 'text-lg')}`}>{v.texto}</span>
+                  <div key={v.id} className="p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition flex gap-3 items-start">
+                    <button
+                      onClick={() => toggleSpeech(v.id, `${v.livro_nome || selectedLivro?.nome} capítulo ${v.capitulo} versículo ${v.versiculo}. ${v.texto}`)}
+                      className={`mt-1 p-2 rounded-full transition-colors flex-shrink-0 ${speakingId === v.id ? 'bg-red-100 text-red-600' : 'bg-gray-200 text-gray-600 hover:bg-blue-100 hover:text-blue-600'}`}
+                      title={speakingId === v.id ? "Parar leitura" : "Ouvir versículo"}
+                    >
+                      {speakingId === v.id ? '⏹️' : '🔊'}
+                    </button>
+                    <div>
+                      <span className={`font-bold text-blue-600 mr-2 ${getFontSizeClass(fontSize)}`}>{v.versiculo}</span>
+                      <span className={`text-gray-800 ${getFontSizeClass(fontSize)}`}>{v.texto}</span>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -173,8 +223,8 @@ export default function Biblia({ onBack, onSwitchToCantor }: BibliaProps) {
           </div>
         )}
 
-        {/* Adiciona controles de fonte ao ler versículos */}
-        {selectedLivro && <FontControls />}
+        {/* Adiciona controles de fonte ao ler versículos - REMOVIDO pois agora está no topo */}
+        {/* {selectedLivro && <FontControls />} */}
 
         {searchResults.length > 0 && (
           <div className="bg-white rounded-2xl shadow-xl p-6">
@@ -187,11 +237,20 @@ export default function Biblia({ onBack, onSwitchToCantor }: BibliaProps) {
 
             <div className="space-y-4">
               {searchResults.map((v) => (
-                <div key={v.id} className="p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
-                  <div className="font-bold text-blue-600 mb-2">
-                    {v.livro_nome} {v.capitulo}:{v.versiculo}
+                <div key={v.id} className="p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition flex gap-3 items-start">
+                  <button
+                    onClick={() => toggleSpeech(v.id, `${v.livro_nome} capítulo ${v.capitulo} versículo ${v.versiculo}. ${v.texto}`)}
+                    className={`mt-1 p-2 rounded-full transition-colors flex-shrink-0 ${speakingId === v.id ? 'bg-red-100 text-red-600' : 'bg-gray-200 text-gray-600 hover:bg-blue-100 hover:text-blue-600'}`}
+                    title={speakingId === v.id ? "Parar leitura" : "Ouvir versículo"}
+                  >
+                    {speakingId === v.id ? '⏹️' : '🔊'}
+                  </button>
+                  <div>
+                    <div className={`font-bold text-blue-600 mb-2 ${getFontSizeClass(fontSize)}`}>
+                      {v.livro_nome} {v.capitulo}:{v.versiculo}
+                    </div>
+                    <div className={`text-gray-800 ${getFontSizeClass(fontSize)}`}>{v.texto}</div>
                   </div>
-                  <div className="text-gray-800">{v.texto}</div>
                 </div>
               ))}
             </div>

@@ -1,6 +1,13 @@
 import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+// URL da API "chumbada" para garantir que funcione em produção no Vercel
+// Se estiver rodando local (localhost), use localhost
+const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+const API_URL = isLocal 
+  ? 'http://localhost:3001/api' 
+  : 'https://biblia-api-three.vercel.app/api';
+
+console.log('Conectando na API:', API_URL);
 
 const api = axios.create({
   baseURL: API_URL,
@@ -41,10 +48,12 @@ export const getVersiculos = (id_livro: number, capitulo: number) =>
   api.get<Versiculo[]>(`/versiculos/${id_livro}/${capitulo}`);
 export const buscarVersiculos = (query: string) => 
   api.get<Versiculo[]>('/versiculos/buscar', { params: { q: query } });
+export const getVersiculoAleatorio = () => api.get<Versiculo>('/versiculos/aleatorio');
 
 export const getHinos = () => api.get<Hino[]>('/hinos');
 export const getHino = (numero: number) => api.get<Hino>(`/hinos/${numero}`);
 export const buscarHinos = (query: string) => 
   api.get<Hino[]>('/hinos/buscar', { params: { q: query } });
+export const getHinoAleatorio = () => api.get<Hino>('/hinos/aleatorio');
 
 export default api;

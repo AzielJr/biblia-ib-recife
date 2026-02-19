@@ -62,7 +62,7 @@ export function useFontSize() {
 }
 
 // Helper para obter a classe CSS baseada no nível
-export function getFontSizeClass(level: number, baseClass: string = 'text-lg') {
+export function getFontSizeClass(level: number) {
   const sizes = [
     'text-sm',    // -2
     'text-base',  // -1

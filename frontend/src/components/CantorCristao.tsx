@@ -77,15 +77,27 @@ export default function CantorCristao({ onBack, onSwitchToBiblia }: CantorCrista
       <div className="max-w-7xl mx-auto">
         <div className="bg-white rounded-2xl shadow-xl p-6 mb-6">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
-            <div className="flex gap-2">
-              <button onClick={onBack} className="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition">
-                ← Início
-              </button>
-              <button onClick={onSwitchToBiblia} className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition">
-                📖 Bíblia
-              </button>
+            <div className="flex gap-2 items-center w-full md:w-auto justify-between md:justify-start">
+              <div className="flex gap-2">
+                <button onClick={onBack} className="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition">
+                  ← Início
+                </button>
+                <button onClick={onSwitchToBiblia} className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition">
+                  📖 Bíblia
+                </button>
+              </div>
+              {/* Controle de fonte visível no topo em mobile/desktop */}
+              <div className="md:hidden">
+                <FontControls />
+              </div>
             </div>
-            <h1 className="text-3xl font-bold text-gray-800">🎵 Cantor Cristão</h1>
+            
+            <div className="flex items-center gap-4">
+               <h1 className="text-3xl font-bold text-gray-800">🎵 Cantor Cristão</h1>
+               <div className="hidden md:block">
+                 <FontControls />
+               </div>
+            </div>
           </div>
 
           <div className="flex flex-col md:flex-row gap-4">
@@ -163,15 +175,15 @@ export default function CantorCristao({ onBack, onSwitchToBiblia }: CantorCrista
             </div>
 
             <div className="prose prose-lg max-w-none">
-              <div className={`whitespace-pre-wrap text-gray-800 leading-relaxed ${getFontSizeClass(fontSize, 'text-lg')}`}>
+              <div className={`whitespace-pre-wrap text-gray-800 leading-relaxed ${getFontSizeClass(fontSize)}`}>
                 {selectedHino.hino}
               </div>
             </div>
           </div>
         )}
 
-        {/* Adiciona os controles de fonte apenas quando um hino está selecionado */}
-        {selectedHino && <FontControls />}
+        {/* Adiciona os controles de fonte apenas quando um hino está selecionado - REMOVIDO pois agora está no topo */}
+        {/* {selectedHino && <FontControls />} */}
 
         {searchResults && searchResults.length > 0 && (
           <div className="bg-white rounded-2xl shadow-xl p-6">
@@ -190,9 +202,9 @@ export default function CantorCristao({ onBack, onSwitchToBiblia }: CantorCrista
                   className="p-4 bg-gradient-to-br from-indigo-500 to-purple-600 text-white rounded-lg hover:shadow-lg transition transform hover:-translate-y-1 text-left"
                 >
                   <div className="flex items-start gap-3">
-                    <div className="text-2xl font-bold">{hino.numero}</div>
+                    <div className={`font-bold ${getFontSizeClass(fontSize)}`}>{hino.numero}</div>
                     <div className="flex-1">
-                      <div className="font-bold line-clamp-2">{hino.titulo}</div>
+                      <div className={`font-bold line-clamp-2 ${getFontSizeClass(fontSize)}`}>{hino.titulo}</div>
                       {hino.rodape && <div className="text-sm opacity-90 mt-1 line-clamp-1">{hino.rodape}</div>}
                     </div>
                   </div>

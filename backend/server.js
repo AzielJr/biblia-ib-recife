@@ -1,155 +1,197 @@
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
-import pool from './db.js';
+import { createRequire } from 'module';
 
-dotenv.config();
+const require = createRequire(import.meta.url);
 
 const app = express();
-const PORT = process.env.PORT || 3001;
-
 app.use(cors());
 app.use(express.json());
 
-// --- ROTAS DA BÍBLIA ---
+// Carregar dados estáticos
+let biblia = [];
+let cantorCristao = [];
+let livrosMeta = [];
 
-app.get('/api/livros', async (req, res) => {
-  try {
-    const [rows] = await pool.query(
-      'SELECT id, nome, abbrev, testamento, autor, capitulos, grupo, id_livro FROM biblia_livros ORDER BY id'
-    );
-    res.json(rows);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
+try {
+  console.log('Carregando dados da Bíblia e Cantor Cristão...');
+  biblia = require('./data/biblia_nvi.json');
+  cantorCristao = require('./data/cantor_cristao.json');
+  console.log(`Dados carregados: ${biblia.length} livros, ${cantorCristao.length} hinos.`);
+  
+  // Pre-processamento de metadados da Bíblia
+  livrosMeta = biblia.map((book, index) => ({
+    id_livro: index + 1,
+    nome: book.name,
+    abbrev: book.abbrev,
+    testamento: index < 39 ? 'VT' : 'NT',
+    capitulos: book.chapters.length
+  }));
+  
+} catch (error) {
+  console.error('ERRO FATAL ao carregar JSONs:', error);
+  // Fallback vazio
+  biblia = [];
+  cantorCristao = [];
+}
+
+// --- ROTAS ---
+
+// Health Check
+app.get('/', (req, res) => {
+  res.send('API Bíblia e Cantor Cristão Online (JSON Mode)');
 });
 
-app.get('/api/livros/:id_livro', async (req, res) => {
-  try {
-    const [rows] = await pool.query(
-      'SELECT * FROM biblia_livros WHERE id_livro = ?',
-      [req.params.id_livro]
-    );
-    res.json(rows[0] || null);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
+// --- BÍBLIA ---
+
+app.get('/api/livros', (req, res) => {
+  res.json(livrosMeta);
 });
 
-// Importante: Rota de busca DEVE vir antes da rota parametrizada :id_livro/:capitulo se houvesse conflito
-app.get('/api/versiculos/buscar', async (req, res) => {
-  try {
-    const { q } = req.query;
-    if (!q || q.length < 3) {
-      return res.status(400).json({ error: 'Mínimo 3 caracteres para busca' });
+app.get('/api/versiculos/buscar', (req, res) => {
+  const q = req.query.q ? req.query.q.toLowerCase() : '';
+  if (!q || q.length < 3) return res.json([]);
+
+  const results = [];
+  const limit = 50;
+  
+  // Busca linear otimizada
+  outerLoop:
+  for (let i = 0; i < biblia.length; i++) {
+    const book = biblia[i];
+    for (let c = 0; c < book.chapters.length; c++) {
+      const chapter = book.chapters[c];
+      for (let v = 0; v < chapter.length; v++) {
+        if (chapter[v].toLowerCase().includes(q)) {
+          results.push({
+            id_livro: i + 1,
+            livro_nome: book.name,
+            abbrev: book.abbrev,
+            capitulo: c + 1,
+            versiculo: v + 1,
+            texto: chapter[v]
+          });
+          
+          if (results.length >= limit) break outerLoop;
+        }
+      }
     }
-    
-    const [rows] = await pool.query(
-      `SELECT v.*, l.nome as livro_nome, l.abbrev 
-       FROM biblia_versiculo v 
-       JOIN biblia_livros l ON v.id_livro = l.id_livro 
-       WHERE v.texto LIKE ? 
-       ORDER BY v.id_livro, v.capitulo, v.versiculo 
-       LIMIT 100`,
-      [`%${q}%`]
-    );
-    res.json(rows);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+  }
+  
+  res.json(results);
+});
+
+app.get('/api/versiculos/aleatorio', (req, res) => {
+  // Apenas Novo Testamento (index 39 a 65)
+  const ntStartIndex = 39;
+  const ntBooksCount = biblia.length - ntStartIndex;
+  
+  if (ntBooksCount <= 0) return res.status(500).json({ error: 'Dados incompletos' });
+
+  const randomOffset = Math.floor(Math.random() * ntBooksCount);
+  const bookIndex = ntStartIndex + randomOffset;
+  const book = biblia[bookIndex];
+
+  if (!book || !book.chapters) return res.status(500).json({ error: 'Livro inválido' });
+
+  const randomChapterIndex = Math.floor(Math.random() * book.chapters.length);
+  const chapter = book.chapters[randomChapterIndex];
+  
+  if (!chapter || chapter.length === 0) return res.status(500).json({ error: 'Capítulo vazio' });
+
+  const randomVerseIndex = Math.floor(Math.random() * chapter.length);
+  const text = chapter[randomVerseIndex];
+  
+  res.json({
+    id_livro: bookIndex + 1,
+    livro_nome: book.name,
+    abbrev: book.abbrev,
+    capitulo: randomChapterIndex + 1,
+    versiculo: randomVerseIndex + 1,
+    texto: text
+  });
+});
+
+app.get('/api/versiculos/:id_livro/:capitulo', (req, res) => {
+  const id_livro = parseInt(req.params.id_livro);
+  const capitulo = parseInt(req.params.capitulo);
+
+  if (isNaN(id_livro) || id_livro < 1 || id_livro > biblia.length) {
+    return res.status(404).json({ error: 'Livro não encontrado' });
+  }
+
+  const book = biblia[id_livro - 1];
+  if (isNaN(capitulo) || capitulo < 1 || capitulo > book.chapters.length) {
+    return res.status(404).json({ error: 'Capítulo não encontrado' });
+  }
+
+  const verses = book.chapters[capitulo - 1].map((texto, index) => ({
+    id_livro,
+    capitulo,
+    versiculo: index + 1,
+    texto
+  }));
+
+  res.json(verses);
+});
+
+// --- CANTOR CRISTÃO ---
+
+app.get('/api/hinos/buscar', (req, res) => {
+  const q = req.query.q ? req.query.q.toLowerCase() : '';
+  if (!q) return res.json([]);
+
+  const results = cantorCristao.filter(h => 
+    h.id.toString() === q ||
+    h.title.toLowerCase().includes(q) || 
+    h.lyrics.toLowerCase().includes(q)
+  ).slice(0, 50).map(h => ({
+    id: h.id,
+    numero: h.id,
+    titulo: h.title,
+    hino: h.lyrics
+  }));
+
+  res.json(results);
+});
+
+app.get('/api/hinos/aleatorio', (req, res) => {
+  if (cantorCristao.length === 0) return res.status(500).json({ error: 'Hinos vazios' });
+  const h = cantorCristao[Math.floor(Math.random() * cantorCristao.length)];
+  res.json({
+    id: h.id,
+    numero: h.id,
+    titulo: h.title,
+    hino: h.lyrics
+  });
+});
+
+app.get('/api/hinos', (req, res) => {
+  res.json(cantorCristao.map(h => ({
+    id: h.id,
+    numero: h.id,
+    titulo: h.title
+  })));
+});
+
+app.get('/api/hinos/:numero', (req, res) => {
+  const numero = parseInt(req.params.numero);
+  const hino = cantorCristao.find(h => h.id === numero);
+  
+  if (hino) {
+    res.json({
+      id: hino.id,
+      numero: hino.id,
+      titulo: hino.title,
+      hino: hino.lyrics,
+      rodape: '' 
+    });
+  } else {
+    res.status(404).json({ error: 'Hino não encontrado' });
   }
 });
 
-app.get('/api/versiculos/:id_livro/:capitulo', async (req, res) => {
-  try {
-    const [rows] = await pool.query(
-      'SELECT * FROM biblia_versiculo WHERE id_livro = ? AND capitulo = ? ORDER BY versiculo',
-      [req.params.id_livro, req.params.capitulo]
-    );
-    res.json(rows);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// --- ROTAS DO CANTOR CRISTÃO ---
-
-app.get('/api/hinos', async (req, res) => {
-  try {
-    const [rows] = await pool.query(
-      'SELECT id, numero, titulo, rodape FROM biblia_cc ORDER BY numero'
-    );
-    res.json(rows);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// !!! ROTA DE BUSCA PRIMEIRO (Para não ser confundida com :numero) !!!
-app.get('/api/hinos/buscar', async (req, res) => {
-  try {
-    const { q } = req.query;
-    if (!q) return res.json([]); 
-
-    console.log(`Buscando hinos: ${q}`);
-    
-    const numero = parseInt(q);
-    const isNumero = !isNaN(numero);
-    
-    let query = '';
-    let params = [];
-
-    if (isNumero) {
-      query = 'SELECT * FROM biblia_cc WHERE numero = ? LIMIT 1';
-      params = [numero];
-    } else {
-      query = `
-        SELECT * FROM biblia_cc 
-        WHERE titulo LIKE ? OR hino LIKE ? 
-        ORDER BY 
-          CASE 
-            WHEN titulo LIKE ? THEN 1 
-            ELSE 2 
-          END,
-          numero
-        LIMIT 50
-      `;
-      const termo = `%${q}%`;
-      const termoInicio = `${q}%`;
-      params = [termo, termo, termoInicio];
-    }
-
-    const [rows] = await pool.query(query, params);
-    res.json(rows);
-
-  } catch (error) {
-    console.error('ERRO CRÍTICO NA BUSCA:', error);
-    res.status(200).json([]); 
-  }
-});
-
-// Rota parametrizada DEPOIS
-app.get('/api/hinos/:numero', async (req, res) => {
-  try {
-    const [rows] = await pool.query(
-      'SELECT * FROM biblia_cc WHERE numero = ?',
-      [req.params.numero]
-    );
-    res.json(rows[0] || null);
-  } catch (error) {
-    console.error(`Erro ao buscar hino ${req.params.numero}:`, error);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.get('/api/health', async (req, res) => {
-  try {
-    await pool.query('SELECT 1');
-    res.json({ status: 'ok', database: 'connected' });
-  } catch (error) {
-    res.status(500).json({ status: 'error', error: error.message });
-  }
-});
-
+const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {
-  console.log(`🚀 Servidor rodando na porta ${PORT}`);
+  console.log(`Servidor rodando na porta ${PORT}`);
 });

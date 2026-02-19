@@ -6,32 +6,31 @@ export default function FontControls() {
   const getDisplayValue = (level: number) => {
     if (level === 0) return '1x';
     if (level > 0) return `1.${level}x`;
-    // Para negativos: -1 -> 0.9x, -2 -> 0.8x
     return `0.${10 + level}x`;
   };
 
   return (
-    <div className="fixed bottom-6 right-6 flex flex-col gap-2 bg-white/90 backdrop-blur-sm p-2 rounded-full shadow-xl border border-gray-200 z-50">
+    <div className="flex items-center gap-1 bg-white/80 border border-gray-200 rounded-lg p-1 shadow-sm">
       <button 
-        onClick={increaseFontSize} 
-        className="w-10 h-10 flex items-center justify-center rounded-full bg-blue-100 text-blue-700 hover:bg-blue-200 font-bold text-xl transition shadow-sm"
-        title="Aumentar fonte"
+        onClick={decreaseFontSize} 
+        className="w-8 h-8 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 font-bold text-sm transition"
+        title="Diminuir fonte"
       >
-        A+
+        A-
       </button>
       <button 
         onClick={resetFontSize} 
-        className="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200 font-bold text-xs transition shadow-sm"
+        className="w-10 h-8 flex items-center justify-center rounded hover:bg-gray-100 text-gray-500 font-medium text-xs transition"
         title="Restaurar tamanho padrão"
       >
         {getDisplayValue(fontSize)}
       </button>
       <button 
-        onClick={decreaseFontSize} 
-        className="w-10 h-10 flex items-center justify-center rounded-full bg-blue-100 text-blue-700 hover:bg-blue-200 font-bold text-lg transition shadow-sm"
-        title="Diminuir fonte"
+        onClick={increaseFontSize} 
+        className="w-8 h-8 flex items-center justify-center rounded hover:bg-gray-100 text-gray-700 font-bold text-lg transition"
+        title="Aumentar fonte"
       >
-        A-
+        A+
       </button>
     </div>
   );
